@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Analizador SMC/ICT</title>
+<script src="https://js.puter.com/v2/"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;padding:12px;max-width:960px;margin:0 auto;font-size:15px}
+h1{font-size:1.3rem;text-align:center;margin-bottom:4px}
+.sub{text-align:center;color:#94a3b8;font-size:.8rem;margin-bottom:16px}
+.card{background:#1e293b;border-radius:12px;padding:16px;margin-bottom:12px;border:1px solid #334155}
+.card h2{font-size:1rem;margin-bottom:10px;color:#f1f5f9}
+.hidden{display:none!important}
+.drop{border:2px dashed #475569;border-radius:10px;padding:24px 12px;text-align:center;cursor:pointer}
+.drop.drag{border-color:#3b82f6;background:#1e3a5f}
+.drop p{color:#94a3b8;font-size:.85rem;margin-bottom:8px}
+.btn{display:inline-block;padding:12px 18px;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;min-height:48px;touch-action:manipulation}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:#3b82f6;color:#fff}
+.btn.secondary{background:#475569;color:#e2e8f0}
+.btn.danger{background:#dc2626;color:#fff}
+.btn.small{padding:8px 12px;font-size:13px;min-height:36px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.grid label{display:flex;flex-direction:column;font-size:.75rem;color:#94a3b8;gap:3px}
+.grid input,.grid select{background:#0f172a;border:1px solid #475569;border-radius:6px;padding:8px;color:#e2e8f0;font-size:14px;min-height:40px}
+.status{margin-top:8px;font-size:.82rem;min-height:1.2em}
+.status.err{color:#f87171}
+.status.ok{color:#4ade80}
+.row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #334155;font-size:.85rem}
+.row .l{color:#94a3b8}
+.row .v{font-weight:600}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
+.badge.alc{background:#166534;color:#86efac}
+.badge.baj{background:#7f1d1d;color:#fca5a5}
+.badge.sin{background:#475569;color:#cbd5e1}
+.cv-ctrl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.cv-ctrl label{display:flex;align-items:center;gap:3px;font-size:.75rem;color:#94a3b8}
+.cv-ctrl input{width:90px;background:#0f172a;border:1px solid #475569;border-radius:6px;padding:6px;color:#e2e8f0;font-size:13px;min-height:36px}
+.cv-wrap{overflow:auto;-webkit-overflow-scrolling:touch;border-radius:8px;border:1px solid #334155;max-height:70vh}
+#canvas{display:block;max-width:none;height:auto;touch-action:pinch-zoom}
+.warn{background:#451a03;border:1px solid #b45309;color:#fcd34d;padding:8px;border-radius:8px;margin-top:6px;font-size:.8rem}
+.j-entry{background:#0f172a;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:.78rem;border-left:3px solid #3b82f6}
+.j-entry.win{border-left-color:#22c55e}
+.j-entry.loss{border-left-color:#ef4444}
+.j-meta{color:#94a3b8;font-size:.72rem}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:.8rem}
+.stats span{background:#0f172a;padding:4px 10px;border-radius:6px}
+.preview img{max-width:100%;max-height:220px;border-radius:8px;border:1px solid #475569}
+</style>
+</head>
+<body>
+
+<h1>📊 Analizador SMC/ICT + Wyckoff</h1>
+<p class="sub">Puter.js · Qwen3.7 Plus · Sin backend</p>
+
+<div class="card">
+<h2>1. Captura</h2>
+<div class="drop" id="drop">
+<p>Arrastra, toca para elegir o pega (Ctrl+V)</p>
+<button class="btn secondary small" id="btnPick">Elegir imagen</button>
+<input type="file" id="file" accept="image/*" style="position:absolute;opacity:0;width:0;height:0">
+</div>
+<div class="preview hidden" id="prev"><img id="prevImg"><br><button class="btn danger small" id="btnClear">✕ Quitar</button></div>
+</div>
+
+<div class="card">
+<h2>2. Ajustes</h2>
+<div class="grid">
+<label>Instrumento<select id="inst"><option value="XAUUSD">XAUUSD</option><option value="BTCUSD">BTCUSD</option><option value="EURUSD">EURUSD</option><option value="GBPUSD">GBPUSD</option></select></label>
+<label>Contrato<input type="number" id="contract" value="100" min="1"></label>
+<label>Balance USD<input type="number" id="bal" value="10000" min="1"></label>
+<label>Riesgo %<input type="number" id="risk" value="0.5" step="0.1" min="0.1"></label>
+<label>Comisión/lote<input type="number" id="comm" value="0" step="0.01" min="0"></label>
+<label>Temporalidad<select id="tf"><option>M15</option><option selected>H1</option><option>H4</option><option>D1</option></select></label>
+</div>
+<button class="btn primary" id="btnGo" disabled>🔍 Analizar</button>
+<div class="status" id="st"></div>
+</div>
+
+<div class="card hidden" id="resSec"><h2>3. Resultado</h2><div id="res"></div></div>
+
+<div class="card hidden" id="cvSec">
+<h2>4. Dibujo</h2>
+<div class="cv-ctrl">
+<label>Entrada<input type="number" id="mE" step="any"></label>
+<label>SL<input type="number" id="mS" step="any"></label>
+<label>TP<input type="number" id="mT" step="any"></label>
+<button class="btn secondary small" id="btnRedraw">Redibujar</button>
+</div>
+<div class="cv-wrap"><canvas id="canvas"></canvas></div>
+</div>
+
+<div class="card hidden" id="lotSec"><h2>5. Lote</h2><div id="lot"></div></div>
+
+<div class="card">
+<h2>📒 Diario</h2>
+<div class="stats" id="stats"></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+<button class="btn secondary small" id="btnAddJ">➕ Añadir</button>
+<button class="btn secondary small" id="btnCsv">📥 CSV</button>
+<button class="btn danger small" id="btnClrJ">🗑️ Limpiar</button>
+</div>
+<div id="jList"></div>
+</div>
+
+<script>
+// ==================== ESTADO ====================
+let imgData = null, imgEl = null, analysis = null, lotData = null;
+let journal = [];
+
+// ==================== CARGA DE IMAGEN ====================
+const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
+const prev = document.getElementById('prev'), prevImg = document.getElementById('prevImg');
+const btnGo = document.getElementById('btnGo'), st = document.getElementById('st');
+
+document.getElementById('btnPick').onclick = () => fileIn.click();
+drop.onclick = (e) => { if(e.target===drop || e.target.tagName==='P') fileIn.click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('drag'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
+fileIn.onchange = () => { if(fileIn.files[0]) loadFile(fileIn.files[0]); };
+document.onpaste = (e) => {
+  for(const it of (e.clipboardData?.items||[])){
+    if(it.type.startsWith('image/')){ loadFile(it.getAsFile()); break; }
+  }
+};
+
+function loadFile(f){
+  if(!f.type.startsWith('image/')){ show('Solo imágenes','err'); return; }
+  const r = new FileReader();
+  r.onload = (ev) => {
+    const im = new Image();
+    im.onload = () => {
+      imgData = ev.target.result; imgEl = im;
+      prevImg.src = imgData; prev.classList.remove('hidden');
+      btnGo.disabled = false;
+      show('Listo. Pulsa Analizar.','ok');
+    };
+    im.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+}
+
+document.getElementById('btnClear').onclick = () => {
+  imgData=null; imgEl=null; analysis=null; prev.classList.add('hidden');
+  btnGo.disabled=true; document.getElementById('resSec').classList.add('hidden');
+  document.getElementById('cvSec').classList.add('hidden');
+  document.getElementById('lotSec').classList.add('hidden');
+  fileIn.value=''; show('','');
+};
+
+function show(t,c){ st.textContent=t; st.className='status '+(c||''); }
+
+// ==================== ANÁLISIS ====================
+btnGo.onclick = async () => {
+  if(!imgData) return;
+  btnGo.disabled = true; show('Analizando con Qwen3.7 Plus...','');
+
+  const prompt = `Eres analista SMC/ICT + Wyckoff. Analiza esta captura de gráfico.
+
+Contexto:
+- Instrumento: ${document.getElementById('inst').value}
+- Contrato: ${document.getElementById('contract').value}
+- Balance: ${document.getElementById('bal').value} USD
+- Riesgo: ${document.getElementById('risk').value}%
+- Comisión/lote: ${document.getElementById('comm').value}
+- Temporalidad: ${document.getElementById('tf').value}
+
+Evalúa: estructura, BOS/CHoCH, liquidez, FVG, order blocks, sesgo, niveles clave, invalidación, argumento en contra.
+
+REGLAS ESTRICTAS:
+- Si no hay setup claro o no se lee la escala, responde sesgo "SIN_ENTRADA" y campos null.
+- NUNCA inventes precios.
+- NUNCA des porcentajes de acierto.
+- Si hay setup, da DOS referencias del eje de precios: precio conocido + posición vertical normalizada (0=arriba, 1=abajo).
+
+Responde SOLO JSON válido, sin markdown:
+{"sesgo":"ALCISTA"|"BAJISTA"|"SIN_ENTRADA","entrada":num|null,"sl":num|null,"tp":num|null,"motivo":"...","invalidacion":"..."|null,"argumentoContra":"..."|null,"refs":[{"precio":num,"pos":num},{"precio":num,"pos":num}]|null}`;
+
+  try {
+    const resp = await puter.ai.chat(prompt, imgData, { model: 'qwen/qwen3.7-plus' });
+    let txt = typeof resp === 'string' ? resp : (resp?.text || resp?.message?.content || '');
+    // Extraer JSON
+    let m = txt.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if(m) txt = m[1].trim();
+    let data;
+    try { data = JSON.parse(txt); } catch(e) {
+      data = { sesgo:'SIN_ENTRADA', entrada:null, sl:null, tp:null, motivo:'La IA no devolvió JSON válido.', invalidacion:null, argumentoContra:null, refs:null };
+    }
+    // Validar
+    if(!['ALCISTA','BAJISTA','SIN_ENTRADA'].includes(data.sesgo)) data.sesgo='SIN_ENTRADA';
+    if(data.sesgo==='SIN_ENTRADA'){ data.entrada=data.sl=data.tp=data.refs=null; }
+    else {
+      if(typeof data.entrada!=='number'||typeof data.sl!=='number'||typeof data.tp!=='number'){
+        data.sesgo='SIN_ENTRADA'; data.entrada=data.sl=data.tp=data.refs=null;
+        data.motivo='Niveles numéricos inválidos.';
+      } else if(data.sesgo==='ALCISTA' && !(data.sl<data.entrada && data.entrada<data.tp)){
+        data.sesgo='SIN_ENTRADA'; data.entrada=data.sl=data.tp=data.refs=null;
+        data.motivo='Niveles incoherentes para alcista.';
+      } else if(data.sesgo==='BAJISTA' && !(data.tp<data.entrada && data.entrada<data.sl)){
+        data.sesgo='SIN_ENTRADA'; data.entrada=data.sl=data.tp=data.refs=null;
+        data.motivo='Niveles incoherentes para bajista.';
+      } else if(!Array.isArray(data.refs)||data.refs.length<2){
+        data.sesgo='SIN_ENTRADA'; data.entrada=data.sl=data.tp=data.refs=null;
+        data.motivo='Faltan referencias de escala.';
+      }
+    }
+    analysis = data;
+    renderRes(data);
+
+    if(data.sesgo!=='SIN_ENTRADA'){
+      document.getElementById('mE').value=data.entrada;
+      document.getElementById('mS').value=data.sl;
+      document.getElementById('mT').value=data.tp;
+      document.getElementById('cvSec').classList.remove('hidden');
+      draw();
+      calcLot();
+    } else {
+      document.getElementById('cvSec').classList.add('hidden');
+      document.getElementById('lotSec').classList.add('hidden');
+    }
+    show('Análisis completado.','ok');
+  } catch(err){
+    show('Error: '+err.message,'err');
+  } finally { btnGo.disabled=false; }
+};
+
+// ==================== RENDER RESULTADO ====================
+function renderRes(d){
+  document.getElementById('resSec').classList.remove('hidden');
+  const bc = d.sesgo==='ALCISTA'?'alc':d.sesgo==='BAJISTA'?'baj':'sin';
+  const bt = d.sesgo==='SIN_ENTRADA'?'SIN ENTRADA':d.sesgo;
+  let h = `<div class="row"><span class="l">Sesgo</span><span class="v"><span class="badge ${bc}">${bt}</span></span></div>`;
+  h += `<div class="row"><span class="l">Motivo</span><span class="v" style="text-align:right;max-width:60%">${d.motivo||'—'}</span></div>`;
+  if(d.sesgo!=='SIN_ENTRADA'){
+    h += `<div class="row"><span class="l">Entrada</span><span class="v">${d.entrada}</span></div>`;
+    h += `<div class="row"><span class="l">SL</span><span class="v" style="color:#f87171">${d.sl}</span></div>`;
+    h += `<div class="row"><span class="l">TP</span><span class="v" style="color:#4ade80">${d.tp}</span></div>`;
+    if(d.invalidacion) h += `<div class="row"><span class="l">Invalidación</span><span class="v">${d.invalidacion}</span></div>`;
+    if(d.argumentoContra) h += `<div class="row"><span class="l">En contra</span><span class="v">${d.argumentoContra}</span></div>`;
+  }
+  document.getElementById('res').innerHTML = h;
+}
+
+// ==================== CANVAS ====================
+const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+
+function posToY(refs, price){
+  // refs: [{precio, pos}] ordenar por precio
+  const sorted = [...refs].sort((a,b)=>a.precio-b.precio);
+  const p0=sorted[0].precio, p1=sorted[sorted.length-1].precio;
+  const y0=sorted[0].pos, y1=sorted[sorted.length-1].pos;
+  if(p1===p0) return (y0+y1)/2;
+  return y0 + (price-p0)/(p1-p0)*(y1-y0);
+}
+
+function draw(){
+  if(!imgEl || !analysis || analysis.sesgo==='SIN_ENTRADA') return;
+  const e=parseFloat(document.getElementById('mE').value);
+  const s=parseFloat(document.getElementById('mS').value);
+  const t=parseFloat(document.getElementById('mT').value);
+  if(isNaN(e)||isNaN(s)||isNaN(t)) return;
+
+  canvas.width = imgEl.width;
+  canvas.height = imgEl.height;
+  ctx.drawImage(imgEl,0,0);
+
+  const refs = analysis.refs;
+  const yE = posToY(refs,e)*canvas.height;
+  const yS = posToY(refs,s)*canvas.height;
+  const yT = posToY(refs,t)*canvas.height;
+
+  // Línea entrada (azul)
+  ctx.strokeStyle='#3b82f6'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(0,yE); ctx.lineTo(canvas.width,yE); ctx.stroke();
+  ctx.fillStyle='#3b82f6'; ctx.font='bold 16px sans-serif';
+  ctx.fillText('ENT '+e, 8, yE-6);
+
+  // Caja SL (roja)
+  const slTop=Math.min(yE,yS), slBot=Math.max(yE,yS);
+  ctx.fillStyle='rgba(220,38,38,0.25)';
+  ctx.fillRect(0,slTop,canvas.width,slBot-slTop);
+  ctx.strokeStyle='#dc2626'; ctx.lineWidth=2;
+  ctx.strokeRect(0,slTop,canvas.width,slBot-slTop);
+  ctx.fillStyle='#dc2626'; ctx.fillText('SL '+s, 8, slTop-4);
+
+  // Caja TP (verde)
+  const tpTop=Math.min(yE,yT), tpBot=Math.max(yE,yT);
+  ctx.fillStyle='rgba(34,197,94,0.25)';
+  ctx.fillRect(0,tpTop,canvas.width,tpBot-tpTop);
+  ctx.strokeStyle='#22c55e'; ctx.lineWidth=2;
+  ctx.strokeRect(0,tpTop,canvas.width,tpBot-tpTop);
+  ctx.fillStyle='#22c55e'; ctx.fillText('TP '+t, 8, tpTop-4);
+}
+
+document.getElementById('btnRedraw').onclick = draw;
+
+// ==================== CÁLCULO DE LOTE ====================
+function calcLot(){
+  const bal=parseFloat(document.getElementById('bal').value)||0;
+  const riskPct=parseFloat(document.getElementById('risk').value)||0.5;
+  const contract=parseFloat(document.getElementById('contract').value)||100;
+  const comm=parseFloat(document.getElementById('comm').value)||0;
+  const e=parseFloat(document.getElementById('mE').value);
+  const s=parseFloat(document.getElementById('mS').value);
+  const t=parseFloat(document.getElementById('mT').value);
+
+  if(isNaN(e)||isNaN(s)||isNaN(t)||e===s){ document.getElementById('lotSec').classList.add('hidden'); return; }
+
+  const riskMoney = bal * (riskPct/100);
+  const stopDist = Math.abs(e - s);
+  const denom = stopDist * contract + comm;
+  if(denom<=0){ document.getElementById('lotSec').classList.add('hidden'); return; }
+
+  const rawLot = riskMoney / denom;
+  const lot = Math.floor(rawLot * 100) / 100; // redondear hacia abajo a 2 decimales
+
+  const rr = Math.abs(t - e) / Math.abs(e - s);
+
+  let h = `<div class="row"><span class="l">Riesgo en dinero</span><span class="v">$${riskMoney.toFixed(2)}</span></div>`;
+  h += `<div class="row"><span class="l">Distancia al stop</span><span class="v">${stopDist.toFixed(5)}</span></div>`;
+  h += `<div class="row"><span class="l">Lote calculado</span><span class="v">${lot.toFixed(2)}</span></div>`;
+  h += `<div class="row"><span class="l">R:R</span><span class="v">1 : ${rr.toFixed(2)}</span></div>`;
+
+  if(lot < 0.01){
+    h += `<div class="warn">⚠️ El lote mínimo (0.01) supera el riesgo permitido. Reduce el riesgo o aleja el stop.</div>`;
+  }
+
+  document.getElementById('lot').innerHTML = h;
+  document.getElementById('lotSec').classList.remove('hidden');
+  lotData = { lot: lot.toFixed(2), rr: rr.toFixed(2), riskMoney: riskMoney.toFixed(2) };
+}
+
+// ==================== DIARIO (Puter KV) ====================
+async function loadJournal(){
+  try {
+    const raw = await puter.kv.get('smc_journal');
+    journal = raw ? (typeof raw==='string'?JSON.parse(raw):raw) : [];
+  } catch(e){ journal = []; }
+  renderJournal();
+}
+
+async function saveJournal(){
+  try { await puter.kv.set('smc_journal', JSON.stringify(journal)); }
+  catch(e){ show('Error guardando diario: '+e.message,'err'); }
+}
+
+function renderJournal(){
+  const list = document.getElementById('jList');
+  const stats = document.getElementById('stats');
+  if(journal.length===0){
+    list.innerHTML = '<p style="color:#64748b;font-size:.8rem">Sin operaciones aún.</p>';
+    stats.innerHTML = '';
+    return;
+  }
+  const wins = journal.filter(j=>j.result_r>0).length;
+  const losses = journal.filter(j=>j.result_r<0).length;
+  const totalR = journal.reduce((s,j)=>s+(j.result_r||0),0);
+  const grossWin = journal.filter(j=>j.result_r>0).reduce((s,j)=>s+j.result_r,0);
+  const grossLoss = Math.abs(journal.filter(j=>j.result_r<0).reduce((s,j)=>s+j.result_r,0));
+  const pf = grossLoss>0 ? (grossWin/grossLoss).toFixed(2) : (grossWin>0?'∞':'—');
+  stats.innerHTML = `<span>Aciertos: ${wins}/${wins+losses}</span><span>R total: ${totalR.toFixed(2)}</span><span>Profit factor: ${pf}</span>`;
+
+  list.innerHTML = journal.slice().reverse().map((j,i)=>{
+    const cls = j.result_r>0?'win':j.result_r<0?'loss':'';
+    return `<div class="j-entry ${cls}">
+      <div><strong>${j.instrument||'—'}</strong> · ${j.direction||'—'} · Lote ${j.lot||'—'} · R: ${j.result_r??'—'}</div>
+      <div class="j-meta">${j.date||''} ${j.notes?'· '+j.notes:''}</div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('btnAddJ').onclick = async () => {
+  if(!analysis || analysis.sesgo==='SIN_ENTRADA'){ show('No hay análisis válido para guardar.','err'); return; }
+  const r = prompt('Resultado en R (ej: 1.5 o -1):');
+  if(r===null) return;
+  const rr = parseFloat(r);
+  if(isNaN(rr)){ show('R inválido','err'); return; }
+  const notes = prompt('Notas (opcional):') || '';
+  journal.push({
+    date: new Date().toLocaleString('es-ES'),
+    instrument: document.getElementById('inst').value,
+    direction: analysis.sesgo,
+    entry: analysis.entrada,
+    sl: analysis.sl,
+    tp: analysis.tp,
+    lot: lotData?.lot || '—',
+    result_r: rr,
+    notes
+  });
+  await saveJournal();
+  renderJournal();
+  show('Operación guardada en diario.','ok');
+};
+
+document.getElementById('btnCsv').onclick = () => {
+  if(journal.length===0){ show('Diario vacío','err'); return; }
+  const keys = ['date','instrument','direction','entry','sl','tp','lot','result_r','notes'];
+  const csv = [keys.join(',')].concat(
+    journal.map(j=>keys.map(k=>`"${(j[k]??'').toString().replace(/"/g,'""')}"`).join(','))
+  ).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'diario_smc.csv';
+  a.click();
+};
+
+document.getElementById('btnClrJ').onclick = async () => {
+  if(!confirm('¿Borrar todo el diario?')) return;
+  journal = [];
+  await saveJournal();
+  renderJournal();
+};
+
+// ==================== INICIO ====================
+loadJournal();
+</script>
+</body>
+</html>
